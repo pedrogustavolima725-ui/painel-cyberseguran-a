@@ -122,6 +122,18 @@ function evaluateDmarc(txtRecords) {
   return [];
 }
 
+/**
+ * Domínio da empresa a partir do endereço do site: "loja.exemplo.com.br" -> "exemplo.com.br",
+ * "www.exemplo.com" -> "exemplo.com". Heurística para sufixos de segundo nível (com.br, co.uk...).
+ */
+function orgDomain(hostname) {
+  const labels = hostname.toLowerCase().replace(/\.$/, '').split('.');
+  if (labels.length <= 2) return labels.join('.');
+  const [sld, tld] = labels.slice(-2);
+  const secondLevel = tld.length === 2 && (/^(com|net|org|gov|edu|co|ac|art|adv|eng|ind|inf|med|blog|app|dev|ltd|plc)$/.test(sld) || sld.length <= 2);
+  return labels.slice(secondLevel ? -3 : -2).join('.');
+}
+
 async function safe(fn) {
   try {
     return await fn();
@@ -136,7 +148,7 @@ async function safe(fn) {
  */
 async function checkDns(hostname, resolver = dnsPromises) {
   if (net.isIP(hostname) || hostname === 'localhost') return [];
-  const domain = hostname.replace(/^www\./i, '');
+  const domain = orgDomain(hostname);
   const txt = (name) => safe(async () => (await resolver.resolveTxt(name)).map((chunks) => chunks.join('')));
 
   const [rootTxt, dmarcTxt, mx, caa] = await Promise.all([
@@ -183,4 +195,4 @@ async function checkDns(hostname, resolver = dnsPromises) {
   return out;
 }
 
-module.exports = { evaluateSpf, evaluateDmarc, checkDns };
+module.exports = { evaluateSpf, evaluateDmarc, checkDns, orgDomain };

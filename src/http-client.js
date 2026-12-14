@@ -1,6 +1,7 @@
 'use strict';
 const http = require('node:http');
 const https = require('node:https');
+const { assertPublicTarget } = require('./target');
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; PainelCiberseguranca/1.0; auditoria autorizada)';
 const MAX_REDIRECTS = 5;
@@ -75,6 +76,8 @@ async function fetchUrl(
     const location = res.headers.location;
     if (followRedirects && location && res.status >= 300 && res.status < 400 && i < MAX_REDIRECTS) {
       current = new URL(location, current).toString();
+      // Um site pode redirecionar para a rede interna de quem roda o painel (ex.: metadados da nuvem).
+      await assertPublicTarget(new URL(current).hostname.replace(/^\[|\]$/g, ''));
       redirects.push(current);
       continue;
     }

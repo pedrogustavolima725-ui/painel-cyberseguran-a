@@ -101,6 +101,7 @@ test('assertPublicTarget libera alvos privados com ALLOW_PRIVATE_TARGETS=true', 
 });
 
 test('fetchUrl segue redirecionamento e devolve cookies', async () => {
+  process.env.ALLOW_PRIVATE_TARGETS = 'true';
   const srv = await startServer({
     '/': { status: 301, headers: { location: '/home' } },
     '/home': {
@@ -117,6 +118,17 @@ test('fetchUrl segue redirecionamento e devolve cookies', async () => {
     assert.deepEqual(r.redirects, [`${srv.origin}/home`]);
     assert.deepEqual(r.setCookies, ['a=1; HttpOnly', 'b=2']);
     assert.equal(r.headers['content-type'], 'text/html');
+  } finally {
+    delete process.env.ALLOW_PRIVATE_TARGETS;
+    await srv.close();
+  }
+});
+
+test('fetchUrl não segue redirecionamento para rede interna (proteção SSRF)', async () => {
+  delete process.env.ALLOW_PRIVATE_TARGETS;
+  const srv = await startServer({ '/': { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data/' } } });
+  try {
+    await assert.rejects(fetchUrl(`${srv.origin}/`, { timeout: 1000 }), /privad|interna/i);
   } finally {
     await srv.close();
   }

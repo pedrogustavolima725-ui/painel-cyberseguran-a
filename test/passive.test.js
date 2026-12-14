@@ -149,6 +149,27 @@ test('checkDns consulta o domínio sem www e o _dmarc', async () => {
   assert.ok(ids(r).includes('caa-missing'));
 });
 
+test('checkDns usa o domínio da empresa ao analisar um subdomínio', async () => {
+  const asked = [];
+  const resolver = {
+    async resolveTxt(name) {
+      asked.push(name);
+      return [];
+    },
+    async resolveMx() {
+      return [];
+    },
+    async resolveCaa() {
+      return [];
+    },
+  };
+  await checkDns('loja.exemplo.com.br', resolver);
+  await checkDns('app.exemplo.com', resolver);
+  assert.ok(asked.includes('_dmarc.exemplo.com.br'), `consultou: ${asked}`);
+  assert.ok(asked.includes('_dmarc.exemplo.com'), `consultou: ${asked}`);
+  assert.ok(!asked.includes('_dmarc.loja.exemplo.com.br'));
+});
+
 test('checkDns ignora alvo que é endereço IP', async () => {
   assert.deepEqual(await checkDns('127.0.0.1'), []);
 });
